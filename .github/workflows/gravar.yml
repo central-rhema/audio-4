@@ -1,0 +1,31 @@
+name: Gravar
+on: workflow_dispatch
+concurrency: gravar
+env: { S: 'https://planobiblico-centralrhema.vercel.app/narracao' }
+jobs:
+  gravar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      matrix: { parte: [0, 1, 2, 3, 4], voz: [dora, marcos, santa] }
+    env: { VOZ: '${{ matrix.voz }}', PARTE: '${{ matrix.parte }}', REPO: '${{ github.event.repository.name }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: curl -sSfO --retry 4 $S/gravar.sh && bash gravar.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'audio-${{ matrix.voz }}-${{ matrix.parte }}', path: novo, retention-days: 2, if-no-files-found: ignore, overwrite: true }
+  publicar:
+    needs: gravar
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: baixados }
+      - run: curl -sSfO --retry 4 $S/publicar.sh && bash publicar.sh
